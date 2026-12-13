@@ -24,14 +24,20 @@ HUDOC віддає не більше 10 000 записів на запит (`sta
 | `texts` | `texts --z-file r.tsv` | тексти в кеш, розбиття на розділи й пункти |
 | `grep` | `grep "search warrant" --z-file r.tsv --rozdil "LAW\|ASSESS"` | регулярний вираз у текстах, з розділом і пунктом (`--dumky` — і в окремих думках) |
 | `punkt` | `punkt 001-115871 103-104 --pereklad` | дослівні пункти; з `--pereklad` — пункти українського перекладу; `--dumka` — пункти окремих думок |
+| `predmet` | `predmet --z-file r.tsv --vyvid p.tsv` | пакетом: предмет справи, ключові слова шапки, висновки, підстави неприйнятності ухвал (з підсумкових речень) |
 | `struktura` | `struktura 001-233206` | розділи, кількість пунктів, пропущені номери, окремі думки |
 | `report` | `report --z-file r.tsv --xlsx r.xlsx --pdf r.pdf` | реєстр Excel і зведений PDF (PDF з HUDOC) із закладками |
-| `pereklad` | `pereklad 21722/11` | українські переклади: повний / резюме, перекладач, статус |
+| `pereklad` | `pereklad 21722/11` | українські переклади: повний / резюме, перекладач, статус, українська назва з тексту перекладу (`--bez-nazv` — без неї) |
 | `vykonannia` | `vykonannia 21722/11` | стан виконання з картки справи HUDOC-EXEC і останні документи КМ |
 | `slovnyky` | `slovnyky --tezaurus impartial` | словники HUDOC |
+| `pozytsii` | `pozytsii давност --povno` | картки позицій (див. нижче) |
 | `indeks` | `indeks --stan` / `--onovyty` / `--zibraty ТЕКА` | стан і оновлення індексу; збирання (для Actions) |
 
 Фільтри `meta`/`poshuk`/`lichylnyky`: `--derzhava`, `--typ` (rishennia, ukhvaly, komunikovani, rezume, rezoliutsii, konsultatyvni, pereklady, vsi), `--mova`, `--sklad` (vp, palata, komitet), `--vazhlyvist` (key, 1, 2, 3), `--stattia`, `--porushennia`, `--neporushennia`, `--zaiava`, `--ecli`, `--vid`/`--do`, `--okrema-dumka`, `--tezaurus`, `--tekst`, `--zapyt`, `--limit`, `--kolonky`, `--vyvid`, `--dzherelo`.
+
+## Картки позицій
+
+`pozytsii/pozytsii.csv` — тематичні картки «загальних принципів» (етап 5 плану): `id, tema, pidtema, stattia, teza` (власне формулювання), `sprava_ukr` (з тексту перекладу), `sprava_en, zaiava, data, sklad, vazhlyvist, itemid, punkty, tsytata_en` (дослівно з HUDOC), `pereklad_itemid, pereklad_status, tsytata_ukr` (дослівно з перекладу, якщо HUDOC його віддає), `status_kartky, dodano, url`. Скрипт читає файл із клону або завантажує його з GitHub (кеш на добу): `pozytsii давност`, `pozytsii --tema "Справи суддів" --povno`, `pozytsii --stattia 10 --vyvid k.xlsx`. Картки зі статусом «зразок — на погодження» ще не затверджені власником.
 
 ## Розбиття текстів
 
