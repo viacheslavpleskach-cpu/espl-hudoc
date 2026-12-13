@@ -1,0 +1,42 @@
+# Збирає індекс метаданих HUDOC (уся база ECHR) і HUDOC-EXEC та публікує його в Releases.
+# Скіл praktyka-espl бере індекс з https://github.com/viacheslavpleskach-cpu/espl-hudoc/releases/latest
+# Автор: В'ячеслав Плескач
+name: Збірка індексу HUDOC
+on:
+  schedule:
+    - cron: '23 1 * * 1'   # щопонеділка ≈03:23 за Києвом
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: indeks
+  cancel-in-progress: false
+jobs:
+  zibraty:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Зібрати індекс
+        run: python3 -I hudoc.py indeks --zibraty "$RUNNER_TEMP/indeks"
+      - name: Опублікувати випуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          D="$RUNNER_TEMP/indeks"
+          TAG="indeks-$(TZ=Europe/Kyiv date +%Y%m%d-%H%M)"
+          python3 -I -c "import json,sys; m=json.load(open(sys.argv[1])); print('Індекс метаданих HUDOC для скіла praktyka-espl. Автор: В\'ячеслав Плескач'); print(); print('Зібрано:', m['zibrano'], '| ECHR:', m['echr'], '| EXEC:', m['exec'], '| останній доданий документ:', m['max_createddate']); print('Повнота:', json.dumps(m['povnota'], ensure_ascii=False)); print('Файли: hudoc.sqlite.gz (таблиці echr, exec), meta.json, slovnyky.json.')" "$D/meta.json" > "$D/notes.md"
+          gh release create "$TAG" "$D/hudoc.sqlite.gz" "$D/meta.json" "$D/slovnyky.json" \
+            --title "Індекс HUDOC, $(TZ=Europe/Kyiv date +%d.%m.%Y)" --notes-file "$D/notes.md" --latest --target "$GITHUB_SHA"
+      - name: Лишити три останні випуски
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^indeks-' | sort -r | tail -n +4 | while read -r T; do
+            gh release delete "$T" --yes --cleanup-tag
+          done
