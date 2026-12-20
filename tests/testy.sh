@@ -2,7 +2,7 @@
 # Офлайн-тести hudoc.py цього репозиторію тими самими перевірками, що й копії в sdi-tools.
 # Автор: В'ячеслав Плескач. З 20.12.2026 (аудит практики, «Можливості покращення» етапу 3, реєстр пропозицій № 215).
 #
-# Тести hudoc.py ведуться в одному місці — sdi-tools: tests/test_praktyka.py (класи Hudoc, HudocRozbir, Daty, AudytEtap5Hudoc,
+# Тести hudoc.py ведуться в одному місці — sdi-tools: tests/test_praktyka.py (класи Hudoc, HudocRozbir, Daty, AudytEtap5Hudoc, AudytRaund3Hudoc,
 # AudytRaund1, AudytEtap3) і audyt_kontrol_praktyky.py (перевірки 17, 18, 15, 16, 17б, 18б, 18в, 20, 21а–21г, 36а, 36б).
 # Скрипт копіює sdi-tools у тимчасову теку, підставляє hudoc.py з цього репозиторію замість копії скіла і запускає
 # ці тести та контроль симптомів лише для hudoc. Мережу закрито (недійсний проксі): HUDOC у тестах підмінено, тож
@@ -25,7 +25,7 @@ export HUDOC_CACHE="$T/kesh" PYTHONDONTWRITEBYTECODE=1
 cd "$T"
 KOD=0
 python3 -I -m unittest discover -s sdi/tests -p test_praktyka.py -v \
-  -k Hudoc -k HudocRozbir -k Daty -k AudytRaund1.test_17 -k AudytRaund1.test_18 -k AudytEtap3 -k AudytEtap5Hudoc || KOD=1
+  -k Hudoc -k HudocRozbir -k Daty -k AudytRaund1.test_17 -k AudytRaund1.test_18 -k AudytEtap3 -k AudytEtap5Hudoc -k AudytRaund3Hudoc || KOD=1
 # Контроль симптомів: ті самі функції, що й на пакеті аудиту, лише для hudoc.
 python3 -I - "$T/sdi" <<'PY' || KOD=1
 import importlib.util, pathlib, sys
