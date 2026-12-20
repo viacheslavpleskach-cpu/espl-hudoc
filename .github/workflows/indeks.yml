@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Зібрати індекс
+      - name: Зібрати індекс і позначки нумерації перекладів Мін'юсту
+        env:
+          HUDOC_CACHE: ${{ runner.temp }}/kesh
         run: python3 -I hudoc.py indeks --zibraty "$RUNNER_TEMP/indeks"
       - name: Опублікувати випуск
         env:
@@ -29,8 +31,9 @@ jobs:
         run: |
           D="$RUNNER_TEMP/indeks"
           TAG="indeks-$(TZ=Europe/Kyiv date +%Y%m%d-%H%M)"
-          python3 -I -c "import json,sys; m=json.load(open(sys.argv[1])); print('Індекс метаданих HUDOC для скіла praktyka-espl. Автор: В\'ячеслав Плескач'); print(); print('Зібрано:', m['zibrano'], '| ECHR:', m['echr'], '| EXEC:', m['exec'], '| останній доданий документ:', m['max_createddate']); print('Повнота:', json.dumps(m['povnota'], ensure_ascii=False)); print('Файли: hudoc.sqlite.gz (таблиці echr, exec), meta.json, slovnyky.json.')" "$D/meta.json" > "$D/notes.md"
-          gh release create "$TAG" "$D/hudoc.sqlite.gz" "$D/meta.json" "$D/slovnyky.json" \
+          python3 -I -c "import json,sys; m=json.load(open(sys.argv[1])); print('Індекс метаданих HUDOC для скіла praktyka-espl. Автор: В\'ячеслав Плескач'); print(); print('Зібрано:', m['zibrano'], '| ECHR:', m['echr'], '| EXEC:', m['exec'], '| останній доданий документ:', m['max_createddate']); print('Повнота:', json.dumps(m['povnota'], ensure_ascii=False)); print('Позначки нумерації перекладів Мін\'юсту:', json.dumps(m.get('pozn_perekladiv'), ensure_ascii=False)); print('Файли: hudoc.sqlite.gz (таблиці echr, exec, pozn_perekladiv), meta.json, slovnyky.json, pereklady_poznachky.tsv.')" "$D/meta.json" > "$D/notes.md"
+          F="$D/pereklady_poznachky.tsv"; [ -f "$F" ] || F=""
+          gh release create "$TAG" "$D/hudoc.sqlite.gz" "$D/meta.json" "$D/slovnyky.json" $F \
             --title "Індекс HUDOC, $(TZ=Europe/Kyiv date +%d.%m.%Y)" --notes-file "$D/notes.md" --latest --target "$GITHUB_SHA"
       - name: Лишити три останні випуски
         env:

@@ -1,0 +1,42 @@
+# Офлайн-тести hudoc.py на кожен push (раніше push сюди нічим не перевірявся, доки не оновлено копію в sdi-tools).
+# Тести ведуться в sdi-tools (tests/test_praktyka.py, audyt_kontrol_praktyky.py); tests/testy.sh підставляє
+# hudoc.py цього репозиторію замість копії і запускає їх без мережі.
+# Автор: В'ячеслав Плескач. З 20.12.2026 (реєстр пропозицій № 215).
+name: Тести hudoc.py
+on:
+  push:
+    branches: [main]
+    paths: ['hudoc.py', 'kartky_zbir/**', 'tests/**', '.github/workflows/testy.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: viacheslavpleskach-cpu/sdi-tools
+          path: _sdi-tools
+          fetch-depth: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Синтаксис скриптів
+        run: python3 -I -m py_compile hudoc.py kartky_zbir/*.py kartky_zbir/chastota/*.py
+      - name: Тести hudoc.py (без мережі)
+        # Зміна hudoc.py, що потребує нових тестів, доходить до sdi-tools наступним push (копія — після джерела).
+        # Тому за падіння — одна повторна спроба через 4 хв, якщо за цей час main sdi-tools змінився.
+        run: |
+          if bash tests/testy.sh _sdi-tools; then exit 0; fi
+          BULO=$(git -C _sdi-tools rev-parse HEAD)
+          echo "::warning::Тести впали на sdi-tools ${BULO:0:7}; чекаю 4 хв на можливий push копії в sdi-tools"
+          sleep 240
+          git -C _sdi-tools fetch -q origin main && git -C _sdi-tools reset -q --hard origin/main
+          STALO=$(git -C _sdi-tools rev-parse HEAD)
+          if [ "$STALO" = "$BULO" ]; then echo "main sdi-tools не змінився — падіння справжнє"; exit 1; fi
+          echo "sdi-tools ${BULO:0:7} → ${STALO:0:7}: повторний запуск"
+          bash tests/testy.sh _sdi-tools
