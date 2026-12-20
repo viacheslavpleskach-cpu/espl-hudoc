@@ -23,19 +23,14 @@ def bez_zaholovkiv(t):
         r.pop()
     return "\n".join(r)
 
-def punkty(itemid, nn, obriz=None):
-    p = H.tekst(itemid)
-    z = {x["n"]: bez_zaholovkiv(x["tekst"]) for x in p if x["n"] in nn and x["chastyna"] == "osnovna"}
-    for n in [n for n in nn if n not in z]:      # «…посиланнями).151. Фраза…» — номер злився з попереднім пунктом
-        for x in p:
-            if x["chastyna"] != "osnovna" or not x["n"]:
-                continue
-            m = re.search(rf"(?<=[.)»”])\s*{n}\.\s", x["tekst"])
-            if m:
-                z[n] = bez_zaholovkiv(x["tekst"][m.end():])
-                if x["n"] in z:
-                    z[x["n"]] = x["tekst"][:m.start()].strip()
-                break
+def punkty(itemid, nn, obriz=None, problemy=None, mitka=""):
+    """Пункти для картки — через H.punkty_dlia_tsytaty (ті самі перевірки, що в hudoc.py punkt, з 0.7.0):
+    пункт із дублем номера не береться; виправлений чи відокремлений номер («…).151. Фраза…» — тепер це робить
+    сам розбір hudoc.py) береться з проблемою «перевірити межі»."""
+    z, pr = H.punkty_dlia_tsytaty(H.tekst(itemid), nn)
+    if problemy is not None:
+        problemy += [f"{mitka}{itemid}: {x}" for x in pr if "у тексті немає" not in x]
+    z = {n: bez_zaholovkiv(t) for n, t in z.items()}
     for n, k in (obriz or {}).items():   # k: кількість абзаців; «2!» — без позначки пропуску (решта — не текст пункту)
         if int(n) in z:
             bez = str(k).endswith("!")
@@ -54,26 +49,29 @@ def main(rezhym="vse"):
     for e in spec:
         r = H.metadani_dok(e["itemid"]); row = H.riadok(r, sl)
         nn = nomery(e["punkty"])
-        en = punkty(e["itemid"], nn, e.get("obriz"))
+        en = punkty(e["itemid"], nn, e.get("obriz"), problemy, f'{e["id"]}: оригінал ')
         if set(en) != set(nn):
             problemy.append(f'{e["id"]}: в оригіналі немає пп. {sorted(set(nn) - set(en))}')
-        if r["ecli"] not in kesh_tr:
-            kesh_tr[r["ecli"]] = [t for t in H.ukr_pereklady(ecli=r["ecli"]) if t["vyd"] == "повний переклад"]
-        trs = kesh_tr[r["ecli"]]
+        if e["itemid"] not in kesh_tr:   # переклад того самого акта (ECLI або дата й вид), повний за назвою (№ 16–17)
+            kesh_tr[e["itemid"]] = H.pereklady_aktu(r)
+        trs = kesh_tr[e["itemid"]]
+        u, prychyna, akt = H.vybraty_pereklad(r, trs)
         tr_itemid = tr_status = ukr = ""; sprava_ukr = e.get("sprava_ukr", "")
-        for t in [t for t in trs if t["status"].startswith(MINIUST)]:
-            z = punkty(t["itemid"], nn, e.get("obriz"))
+        if u and u["status"] == MINIUST:
+            z = punkty(u["itemid"], nn, e.get("obriz"), problemy, f'{e["id"]}: переклад ')
             if set(z) == set(nn):
-                tr_itemid, tr_status, ukr = t["itemid"], f'{t["status"]} ({t["perekladach"]})', tekst_punktiv(z, nn)
-                sprava_ukr = sprava_ukr or H.nazva_ukr(t["itemid"]); break
+                tr_itemid, tr_status, ukr = u["itemid"], f'{u["status"]} ({u["perekladach"]})', tekst_punktiv(z, nn)
+                sprava_ukr = sprava_ukr or H.nazva_ukr(u["itemid"])
             else:
-                problemy.append(f'{e["id"]}: у перекладі {t["itemid"]} немає пп. {sorted(set(nn) - set(z))}')
+                problemy.append(f'{e["id"]}: у перекладі {u["itemid"]} немає пп. {sorted(set(nn) - set(z))}')
+        elif not u and any(x["status"] == MINIUST for x in akt):
+            problemy.append(f'{e["id"]}: переклад Мін\'юсту не обрано — {prychyna}')
         if not ukr and e.get("moj"):
             tr_itemid, ukr = e["moj"][0], e["moj"][1].strip()
             tr_status = f'{MINIUST} (Ministry of Justice of Ukraine; у тексті HUDOC номерів пунктів немає — пункт зіставлено за змістом)'
             sprava_ukr = sprava_ukr or H.nazva_ukr(tr_itemid)
         if not ukr:
-            inshi = [t["itemid"] for t in trs]
+            inshi = [t["itemid"] for t in akt if t["vyd"] == "повний переклад"]
             if e.get("vlasnyi"):
                 ukr, tr_status = e["vlasnyi"].strip(), VLASNYI + (f'; є переклад без статусу офіційного: {", ".join(inshi)}' if inshi else "")
             else:
