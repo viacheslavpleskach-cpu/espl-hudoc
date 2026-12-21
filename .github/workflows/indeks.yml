@@ -2,17 +2,47 @@
 # Скіл praktyka-espl бере індекс з https://github.com/viacheslavpleskach-cpu/espl-hudoc/releases/latest
 # Автор: В'ячеслав Плескач
 name: Збірка індексу HUDOC
+# Основний запуск — годинник NAS (sdi-nas rozklad.json, завдання «hudoc»: щопонеділка 03:00 за Києвом,
+# workflow_dispatch). Розклад GitHub нижче — запасний на випадок, коли NAS вимкнений: GitHub запізнюється на години
+# (21.12.2026 — на 6 год), тож запуск за розкладом пропускається, якщо за останні 30 год уже був запуск вручну чи
+# з годинника, що виконується або завершився успішно.
 on:
   schedule:
-    - cron: '23 1 * * 1'   # щопонеділка ≈03:23 за Києвом
+    - cron: '23 1 * * 1'   # щопонеділка ≈03:23 за Києвом (запасний)
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: indeks
   cancel-in-progress: false
 jobs:
+  perevirka:
+    runs-on: ubuntu-latest
+    outputs:
+      zbyraty: ${{ steps.p.outputs.zbyraty }}
+    steps:
+      - id: p
+        name: Чи потрібна збірка (запасний розклад не дублює запуск годинника NAS)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PODIIA: ${{ github.event_name }}
+        run: |
+          if [ "$PODIIA" != "schedule" ]; then echo "zbyraty=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          VID=$(date -u -d '30 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          N=$(gh api -X GET "repos/$GH_REPO/actions/workflows/indeks.yml/runs" -f event=workflow_dispatch -f "created=>=$VID" -f per_page=20 \
+                --jq '[.workflow_runs[] | select(.conclusion == null or .conclusion == "success")] | length')
+          if [ "${N:-0}" -gt 0 ]; then
+            echo "Запуск вручну чи з годинника NAS після $VID уже є ($N) — запасний запуск за розкладом пропущено."
+            echo "zbyraty=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Запусків вручну чи з годинника NAS після $VID немає — збираю за запасним розкладом."
+            echo "zbyraty=true" >> "$GITHUB_OUTPUT"
+          fi
   zibraty:
+    needs: perevirka
+    if: needs.perevirka.outputs.zbyraty == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
