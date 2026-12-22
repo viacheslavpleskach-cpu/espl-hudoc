@@ -24,7 +24,7 @@ export HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 https_proxy=
 export HUDOC_CACHE="$T/kesh" PYTHONDONTWRITEBYTECODE=1
 cd "$T"
 KOD=0
-python3 -I -m unittest discover -s sdi/tests -p test_praktyka.py -v \
+python3 -I -m unittest discover -s sdi/tests -p 'test_praktyka*.py' -v \
   -k Hudoc -k HudocRozbir -k Daty -k AudytRaund1.test_17 -k AudytRaund1.test_18 -k AudytEtap3 -k AudytEtap5Hudoc -k AudytRaund3Hudoc || KOD=1
 # Контроль симптомів: ті самі функції, що й на пакеті аудиту, лише для hudoc.
 python3 -I - "$T/sdi" <<'PY' || KOD=1
