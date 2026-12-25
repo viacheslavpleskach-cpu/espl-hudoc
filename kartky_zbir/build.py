@@ -84,7 +84,7 @@ def main(rezhym="vse"):
             "data": row["data"], "sklad": row["sklad"], "vazhlyvist": row["vazhlyvist"], "itemid": e["itemid"],
             "punkty": e["punkty"], "tsytata_en": tekst_punktiv(en, nn), "pereklad_itemid": tr_itemid,
             "pereklad_status": tr_status, "tsytata_ukr": ukr, "status_kartky": "зразок — на погодження",
-            "dodano": "2026-12-13", "url": row["url"]})
+            "dodano": e.get("dodano", "2026-12-13"), "url": row["url"]})
     json.dump(rez, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kartky.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Карток: {len(rez)}"); print("\n".join(problemy) or "проблем немає")
 
